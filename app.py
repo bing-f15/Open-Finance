@@ -100,7 +100,14 @@ if page == "📊 Dashboard":
             font_color='#f8fafc',
             margin=dict(l=0, r=0, t=20, b=0),
             height=350,
-            showlegend=False
+            showlegend=True,
+            legend=dict(
+                orientation="h",
+                yanchor="bottom",
+                y=-0.2,
+                xanchor="center",
+                x=0.5
+            )
         )
         st.plotly_chart(fig_pie, use_container_width=True)
         st.markdown("</div>", unsafe_allow_html=True)
