@@ -1,15 +1,20 @@
 import streamlit as st
 import pandas as pd
+import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
 from styles import apply_custom_styles, card_html
-from data import DASHBOARD_CHART_DATA, DASHBOARD_STATS, PORTFOLIOS, MOCK_PORTFOLIO_PERFORMANCE
+from data import (
+    DASHBOARD_CHART_DATA, DASHBOARD_STATS, PORTFOLIOS, 
+    MOCK_PORTFOLIO_PERFORMANCE, CATEGORY_DATA, CATEGORY_COLORS, 
+    get_spending_forecast
+)
 from chatbot import get_rulebook_content, init_gemini, get_chat_response
 
 # Page configuration
 st.set_page_config(
-    page_title="Open Finance App",
-    page_icon="💰",
+    page_title="Open Finance Pro",
+    page_icon="💎",
     layout="wide",
     initial_sidebar_state="expanded"
 )
@@ -27,20 +32,26 @@ if 'context' not in st.session_state:
 
 # Sidebar Navigation
 with st.sidebar:
-    st.markdown("<h1 class='text-gradient'>FinFlow</h1>", unsafe_allow_html=True)
+    st.markdown("<h1 class='text-gradient'>FinFlow Pro</h1>", unsafe_allow_html=True)
     st.markdown("---")
-    page = st.radio("Navigation", ["Dashboard", "Spending", "Investment", "CBUAE Chat"])
+    page = st.radio("Navigation", ["📊 Dashboard", "💸 Spending", "📈 Investment", "🤖 CBUAE Chat"])
     
     st.markdown("---")
     st.markdown("### Settings")
     api_key = st.text_input("Gemini API Key", value=st.session_state.gemini_api_key, type="password")
     if api_key != st.session_state.gemini_api_key:
         st.session_state.gemini_api_key = api_key
+    
+    st.markdown("---")
+    st.markdown("### Financial Health")
+    health_score = 78
+    st.progress(health_score / 100)
+    st.markdown(f"<div style='text-align: center; color: #10b981; font-weight: 700;'>Score: {health_score}/100</div>", unsafe_allow_html=True)
 
 # --- Dashboard Page ---
-if page == "Dashboard":
+if page == "📊 Dashboard":
     st.markdown("<h1 class='text-gradient'>Financial Overview</h1>", unsafe_allow_html=True)
-    st.markdown("<p style='color: #94a3b8;'>Welcome back, track your financial health.</p>", unsafe_allow_html=True)
+    st.markdown("<p style='color: #94a3b8;'>Advanced analytics and financial health monitoring.</p>", unsafe_allow_html=True)
 
     # Summary Cards
     cols = st.columns(3)
@@ -48,37 +59,111 @@ if page == "Dashboard":
         with cols[i]:
             st.markdown(card_html(stat['title'], stat['value'], stat['trend'], stat['trend_up']), unsafe_allow_html=True)
 
-    # Main Chart
+    # Charts Row
+    col_main, col_side = st.columns([2, 1])
+
+    with col_main:
+        st.markdown("<div class='glass-panel'>", unsafe_allow_html=True)
+        st.subheader("Monthly Cash Flow")
+        fig = px.area(
+            DASHBOARD_CHART_DATA, 
+            x='Month', 
+            y='Value',
+            color_discrete_sequence=['#3b82f6']
+        )
+        fig.update_layout(
+            paper_bgcolor='rgba(0,0,0,0)',
+            plot_bgcolor='rgba(0,0,0,0)',
+            font_color='#f8fafc',
+            xaxis=dict(showgrid=False, linecolor='rgba(255,255,255,0.1)'),
+            yaxis=dict(showgrid=True, gridcolor='rgba(255,255,255,0.05)', linecolor='rgba(255,255,255,0.1)'),
+            margin=dict(l=0, r=0, t=20, b=0),
+            height=350
+        )
+        st.plotly_chart(fig, use_container_width=True)
+        st.markdown("</div>", unsafe_allow_html=True)
+
+    with col_side:
+        st.markdown("<div class='glass-panel'>", unsafe_allow_html=True)
+        st.subheader("Spending by Category")
+        fig_pie = px.pie(
+            CATEGORY_DATA, 
+            values='Amount', 
+            names='Category',
+            color='Category',
+            color_discrete_map=CATEGORY_COLORS,
+            hole=0.6
+        )
+        fig_pie.update_layout(
+            paper_bgcolor='rgba(0,0,0,0)',
+            plot_bgcolor='rgba(0,0,0,0)',
+            font_color='#f8fafc',
+            margin=dict(l=0, r=0, t=20, b=0),
+            height=350,
+            showlegend=False
+        )
+        st.plotly_chart(fig_pie, use_container_width=True)
+        st.markdown("</div>", unsafe_allow_html=True)
+
+# --- Spending Page ---
+elif page == "💸 Spending":
+    st.markdown("<h1 class='text-gradient'>Spending & Projections</h1>", unsafe_allow_html=True)
+    st.markdown("<p style='color: #94a3b8;'>Analyze past behavior and forecast future expenses.</p>", unsafe_allow_html=True)
+
+    # Forecasting Section
     st.markdown("<div class='glass-panel'>", unsafe_allow_html=True)
-    st.subheader("Income vs Spending")
+    st.subheader("🔮 3-Month Spending Forecast")
     
-    fig = px.area(
-        DASHBOARD_CHART_DATA, 
-        x='Month', 
-        y='Value',
-        color_discrete_sequence=['#3b82f6']
-    )
-    fig.update_layout(
+    # Calculate forecast
+    forecast_df = get_spending_forecast(DASHBOARD_CHART_DATA)
+    
+    # Combine for visualization
+    combined_data = pd.concat([
+        DASHBOARD_CHART_DATA.assign(Type='Historical'),
+        forecast_df.assign(Type='Forecast')
+    ])
+    
+    # Custom plotly trace for forecast
+    fig_forecast = go.Figure()
+    
+    # Last historical point for connection
+    last_hist = DASHBOARD_CHART_DATA.iloc[-1]
+    
+    fig_forecast.add_trace(go.Scatter(
+        x=DASHBOARD_CHART_DATA['Month'], 
+        y=DASHBOARD_CHART_DATA['Value'],
+        name='Historical',
+        line=dict(color='#3b82f6', width=4),
+        fill='tozeroy',
+        fillcolor='rgba(59, 130, 246, 0.1)'
+    ))
+    
+    # Connect last hist to first forecast
+    fig_forecast.add_trace(go.Scatter(
+        x=[last_hist['Month']] + forecast_df['Month'].tolist(),
+        y=[last_hist['Value']] + forecast_df['Value'].tolist(),
+        name='Forecast',
+        line=dict(color='#10b981', width=4, dash='dash'),
+    ))
+    
+    fig_forecast.update_layout(
         paper_bgcolor='rgba(0,0,0,0)',
         plot_bgcolor='rgba(0,0,0,0)',
         font_color='#f8fafc',
         xaxis=dict(showgrid=False, linecolor='rgba(255,255,255,0.1)'),
         yaxis=dict(showgrid=True, gridcolor='rgba(255,255,255,0.05)', linecolor='rgba(255,255,255,0.1)'),
         margin=dict(l=0, r=0, t=20, b=0),
-        height=400
+        height=400,
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
     )
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig_forecast, use_container_width=True)
+    
+    st.info("The forecast is based on a linear trend analysis of your last 7 months of spending data.")
     st.markdown("</div>", unsafe_allow_html=True)
 
-# --- Spending Page ---
-elif page == "Spending":
-    st.markdown("<div style='text-align: center;'>", unsafe_allow_html=True)
-    st.markdown("<h1 class='text-gradient' style='font-size: 3rem;'>Spending Data</h1>", unsafe_allow_html=True)
-    st.markdown("<p style='color: #94a3b8;'>Import your financial data to get started.</p>", unsafe_allow_html=True)
-    st.markdown("</div>", unsafe_allow_html=True)
-
-    col1, col2, col3 = st.columns([1, 2, 1])
-    with col2:
+    # Upload Section
+    col1, col2 = st.columns(2)
+    with col1:
         st.markdown("<div class='glass-panel'>", unsafe_allow_html=True)
         st.markdown("### 📤 Upload Transactions")
         uploaded_file = st.file_uploader("Choose a CSV file", type="csv")
@@ -88,16 +173,15 @@ elif page == "Spending":
             st.dataframe(df.head(), use_container_width=True)
         st.markdown("</div>", unsafe_allow_html=True)
 
-        st.markdown("<div class='glass-panel'>", unsafe_allow_html=True)
+    with col2:
+        st.markdown("<div class='glass-panel' style='height: 100%;'>", unsafe_allow_html=True)
         st.markdown("### 🔑 API Integration")
         st.text_input("CBUAE API Key (Optional)", type="password", help="Enter your CBUAE Open Finance API key")
         st.button("Connect API")
         st.markdown("</div>", unsafe_allow_html=True)
 
-    st.markdown("<p style='text-align: center; color: #64748b; font-size: 0.8rem; margin-top: 50px;'>Your data is processed locally and never sent to external servers unless configured.</p>", unsafe_allow_html=True)
-
 # --- Investment Page ---
-elif page == "Investment":
+elif page == "📈 Investment":
     st.markdown("<h1 class='text-gradient'>Renowned Portfolios</h1>", unsafe_allow_html=True)
     
     col1, col2 = st.columns([1, 2.5])
@@ -109,9 +193,9 @@ elif page == "Investment":
         
         st.markdown(f"""
             <div class='glass-panel' style='margin-top: 20px;'>
-                <h3>{selected_portfolio['name']}</h3>
-                <p style='color: #94a3b8;'>{selected_portfolio['description']}</p>
-                <div style='font-size: 1.5rem; font-weight: 700; color: #10b981;'>
+                <h3 style='margin: 0;'>{selected_portfolio['name']}</h3>
+                <p style='color: #94a3b8; font-size: 0.9rem; margin-top: 10px;'>{selected_portfolio['description']}</p>
+                <div style='font-size: 1.5rem; font-weight: 700; color: #10b981; margin-top: 20px;'>
                     {selected_portfolio['returnRate']}% Avg Return
                 </div>
             </div>
@@ -143,8 +227,9 @@ elif page == "Investment":
             xaxis=dict(showgrid=False, linecolor='rgba(255,255,255,0.1)'),
             yaxis=dict(showgrid=True, gridcolor='rgba(255,255,255,0.05)', linecolor='rgba(255,255,255,0.1)'),
             margin=dict(l=0, r=0, t=20, b=0),
-            height=400,
-            hovermode='x unified'
+            height=350,
+            hovermode='x unified',
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
         )
         st.plotly_chart(fig, use_container_width=True)
         st.markdown("</div>", unsafe_allow_html=True)
@@ -156,14 +241,14 @@ elif page == "Investment":
         for i, alloc in enumerate(selected_portfolio['allocation']):
             with alloc_cols[i]:
                 st.markdown(f"""
-                    <div style='background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.2); border-radius: 8px; padding: 10px; text-align: center; font-size: 0.9rem;'>
+                    <div style='background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.2); border-radius: 8px; padding: 10px; text-align: center; font-size: 0.85rem;'>
                         {alloc}
                     </div>
                 """, unsafe_allow_html=True)
         st.markdown("</div>", unsafe_allow_html=True)
 
 # --- Chat Page ---
-elif page == "CBUAE Chat":
+elif page == "🤖 CBUAE Chat":
     st.markdown("<h1 class='text-gradient'>CBUAE Rulebook Assistant</h1>", unsafe_allow_html=True)
     st.markdown("<p style='color: #94a3b8;'>Ask questions grounded in the official CBUAE rulebook.</p>", unsafe_allow_html=True)
 
